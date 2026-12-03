@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Catalogue</title>
+<style>
+  :root { --fond:#0f172a; --carte:#1e293b; --accent:#38bdf8; --texte:#f1f5f9; --gris:#94a3b8; --vert:#22c55e; --rouge:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--fond); color:var(--texte); display:flex; justify-content:center; }
+  main { width:100%; max-width:560px; padding:18px; }
+  h1 { font-size:1.3rem; margin:0 0 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  h1 button { width:auto; margin:0; padding:6px 10px; font-size:.85rem; background:#334155; color:var(--texte); }
+  .carte { background:var(--carte); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:.85rem; color:var(--gris); margin:12px 0 6px; }
+  input[type=text], input[type=email], input[type=password], input[type=number], textarea { width:100%; font-size:1.05rem; padding:12px; border-radius:10px; border:2px solid transparent; background:#fff; color:#111; font-family:inherit; }
+  textarea { min-height:70px; resize:vertical; }
+  input:focus, textarea:focus { outline:none; border-color:var(--accent); }
+  button { width:100%; margin-top:12px; font-size:1.05rem; font-weight:700; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#0f172a; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  button.secondaire { background:#334155; color:var(--texte); }
+  button.danger { background:transparent; color:var(--rouge); border:2px solid var(--rouge); }
+  .msg { min-height:1.3em; margin-top:8px; font-weight:600; }
+  .ok { color:var(--vert); } .erreur { color:var(--rouge); }
+  .ligne2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ligne2 label { margin-top:12px; }
+
+  /* Photo du formulaire */
+  .photo-zone { display:flex; gap:14px; align-items:center; margin-top:4px; }
+  .apercu { width:110px; height:110px; border-radius:12px; background:#334155; display:flex; align-items:center; justify-content:center; font-size:.85rem; color:var(--gris); overflow:hidden; flex:none; text-align:center; }
+  .apercu img { width:100%; height:100%; object-fit:cover; }
+  .photo-zone .actions { flex:1; }
+  .photo-zone button { margin-top:0; }
+  .photo-zone button + button { margin-top:8px; }
+  input[type=file] { display:none; }
+
+  /* Interrupteur "visible dans la boutique" */
+  .interrupteur { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; font-weight:600; cursor:pointer; }
+  .interrupteur input { width:52px; height:30px; flex:none; accent-color:var(--vert); }
+
+  /* Liste des lots */
+  .lot { display:flex; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid #ffffff14; }
+  .lot:last-child { border-bottom:0; }
+  .lot .vignette { width:64px; height:64px; border-radius:10px; background:#334155; overflow:hidden; flex:none; display:flex; align-items:center; justify-content:center; font-size:1.6rem; }
+  .lot .vignette img { width:100%; height:100%; object-fit:cover; }
+  .lot .infos { flex:1; min-width:0; }
+  .lot .nom { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lot .details { color:var(--gris); font-size:.9rem; margin-top:2px; }
+  .badge { display:inline-block; font-size:.75rem; font-weight:700; border-radius:999px; padding:2px 8px; margin-left:4px; }
+  .badge.cache { background:#475569; color:#e2e8f0; }
+  .badge.epuise { background:#7f1d1d; color:#fecaca; }
+  .stock { display:flex; align-items:center; gap:6px; margin-top:6px; }
+  .stock button { width:40px; height:40px; margin:0; padding:0; font-size:1.3rem; background:#334155; color:var(--texte); }
+  .stock b { min-width:34px; text-align:center; font-size:1.1rem; }
+  .lot .modifier { width:auto; margin:0; padding:10px 12px; font-size:.9rem; background:#334155; color:var(--texte); flex:none; }
+  .vide { color:var(--gris); text-align:center; padding:12px 0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- CONNEXION DE L'ADMINISTRATEUR -->
+  <section id="ecran-connexion">
+    <h1>Catalogue 🎁</h1>
+    <div class="carte">
+      <label for="email" style="margin-top:0">E-mail du compte administrateur</label>
+      <input id="email" type="email" autocomplete="username">
+      <label for="mdp">Mot de passe</label>
+      <input id="mdp" type="password" autocomplete="current-password">
+      <button id="btn-connexion">Se connecter</button>
+      <div class="msg erreur" id="msg-connexion"></div>
+    </div>
+  </section>
+
+  <!-- CATALOGUE -->
+  <section id="ecran-catalogue" hidden>
+    <h1><span id="titre">Catalogue</span> <button id="btn-deco">Déconnexion</button></h1>
+    <button id="btn-nouveau" style="margin:0 0 14px">＋ Ajouter un lot</button>
+
+    <!-- Formulaire (ajout ou modification) -->
+    <div class="carte" id="bloc-formulaire" hidden>
+      <strong id="titre-formulaire">Nouveau lot</strong>
+      <label>Photo</label>
+      <div class="photo-zone">
+        <div class="apercu" id="apercu">Pas de photo</div>
+        <div class="actions">
+          <button class="secondaire" id="btn-photo">📷 Prendre / choisir</button>
+          <button class="secondaire" id="btn-photo-retirer" hidden>Retirer la photo</button>
+        </div>
+      </div>
+      <input id="fichier" type="file" accept="image/*">
+      <label for="nom">Nom du lot</label>
+      <input id="nom" type="text" placeholder="Peluche géante" maxlength="60">
+      <label for="description">Description (facultatif)</label>
+      <textarea id="description" placeholder="Ours 80 cm" maxlength="140"></textarea>
+      <div class="ligne2">
+        <div><label for="prix">Prix en points</label><input id="prix" type="number" inputmode="numeric" min="1" placeholder="500"></div>
+        <div><label for="stock">Stock</label><input id="stock" type="number" inputmode="numeric" min="0" placeholder="5"></div>
+      </div>
+      <label class="interrupteur" for="actif"><span>Visible dans la boutique</span><input id="actif" type="checkbox" checked></label>
+      <button id="btn-enregistrer">Enregistrer</button>
+      <button class="secondaire" id="btn-annuler">Annuler</button>
+      <button class="danger" id="btn-supprimer" hidden>Supprimer ce lot</button>
+      <div class="msg" id="msg-formulaire"></div>
+    </div>
+
+    <div class="carte">
+      <strong>Lots de la boutique</strong>
+      <div id="liste"></div>
+      <div class="msg" id="msg-liste"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+  // ⚠️ Mêmes valeurs que dans comptoir.html (Supabase > Project Settings > API)
+  const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_DWrhrtj7ibxprp5_mG776w_Pu7QTPy0';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const $ = id => document.getElementById(id);
+  let commercant = null;      // { id, nom, role }
+  let lots = [];
+  let enEdition = null;       // lot modifié, ou null pour un nouveau lot
+  let photoBlob = null;       // nouvelle photo, déjà redimensionnée
+  let photoRetiree = false;
+
+  function message(id, texte, type) {
+    $(id).textContent = texte || '';
+    $(id).className = 'msg' + (type ? ' ' + type : '');
+  }
+
+  function deconnecter(raison) {
+    sb.auth.signOut();
+    $('ecran-catalogue').hidden = true;
+    $('ecran-connexion').hidden = false;
+    message('msg-connexion', raison || '', 'erreur');
+  }
+
+  // ====== CONNEXION ======
+  async function ouvrir() {
+    const { data, error } = await sb.rpc('mon_commercant');
+    if (error || !data) return deconnecter('Ce compte n’est rattaché à aucun commerçant.');
+    if (data.role !== 'admin') return deconnecter('Le catalogue est réservé à l’administrateur.');
+    commercant = data;
+    $('titre').textContent = 'Catalogue · ' + data.nom;
+    $('ecran-connexion').hidden = true;
+    $('ecran-catalogue').hidden = false;
+    await chargerLots();
+  }
+
+  $('btn-connexion').onclick = async () => {
+    const email = $('email').value.trim(), mdp = $('mdp').value;
+    if (!email || !mdp) return message('msg-connexion', 'Renseigne ton e-mail et ton mot de passe.', 'erreur');
+    $('btn-connexion').disabled = true;
+    try {
+      const { error } = await sb.auth.signInWithPassword({ email: email, password: mdp });
+      if (error) return message('msg-connexion', 'E-mail ou mot de passe incorrect.', 'erreur');
+      await ouvrir();
+    } catch (e) {
+      message('msg-connexion', 'Pas de connexion internet.', 'erreur');
+    } finally { $('btn-connexion').disabled = false; }
+  };
+  $('btn-deco').onclick = () => deconnecter('');
+
+  // ====== LISTE ======
+  async function chargerLots() {
+    const { data, error } = await sb.from('lots').select('*').eq('commercant_id', commercant.id).order('ordre').order('prix');
+    if (error) return message('msg-liste', 'Impossible de charger les lots.', 'erreur');
+    lots = data;
+    afficherLots();
+  }
+
+  function afficherLots() {
+    const box = $('liste');
+    box.innerHTML = '';
+    if (!lots.length) {
+      const p = document.createElement('p'); p.className = 'vide'; p.textContent = 'Aucun lot pour l’instant. Ajoute le premier !';
+      box.appendChild(p);
+      return;
+    }
+    lots.forEach(l => {
+      const ligne = document.createElement('div'); ligne.className = 'lot';
+      const vignette = document.createElement('div'); vignette.className = 'vignette';
+      if (l.photo_url) { const img = document.createElement('img'); img.src = l.photo_url; img.alt = l.nom; vignette.appendChild(img); }
+      else vignette.textContent = '🎁';
+
+      const infos = document.createElement('div'); infos.className = 'infos';
+      const nom = document.createElement('div'); nom.className = 'nom'; nom.textContent = l.nom;
+      const details = document.createElement('div'); details.className = 'details';
+      details.textContent = l.prix + ' pts';
+      if (!l.actif) { const b = document.createElement('span'); b.className = 'badge cache'; b.textContent = 'Masqué'; details.appendChild(b); }
+      if (l.stock === 0) { const b = document.createElement('span'); b.className = 'badge epuise'; b.textContent = 'Épuisé'; details.appendChild(b); }
+
+      const stock = document.createElement('div'); stock.className = 'stock';
+      const moins = document.createElement('button'); moins.textContent = '−'; moins.setAttribute('aria-label', 'Retirer 1 du stock de ' + l.nom);
+      const valeur = document.createElement('b'); valeur.textContent = l.stock;
+      const plus = document.createElement('button'); plus.textContent = '+'; plus.setAttribute('aria-label', 'Ajouter 1 au stock de ' + l.nom);
+      moins.disabled = l.stock === 0;
+      moins.onclick = () => ajusterStock(l, -1);
+      plus.onclick = () => ajusterStock(l, 1);
+      const etiquette = document.createElement('span'); etiquette.style.cssText = 'color:var(--gris);font-size:.85rem'; etiquette.textContent = 'en stock';
+      stock.append(moins, valeur, plus, etiquette);
+      infos.append(nom, details, stock);
+
+      const modifier = document.createElement('button'); modifier.className = 'modifier'; modifier.textContent = 'Modifier';
+      modifier.onclick = () => ouvrirFormulaire(l);
+      ligne.append(vignette, infos, modifier);
+      box.appendChild(ligne);
+    });
+  }
+
+  // +1 / −1 : calculé dans la base, sans risque d'écraser une réservation faite au même moment
+  async function ajusterStock(lot, delta) {
+    const { data, error } = await sb.rpc('lot_ajuster_stock', { p_lot: lot.id, p_delta: delta });
+    if (error || !data || !data.ok) return message('msg-liste', 'Stock non modifié, réessaie.', 'erreur');
+    lot.stock = data.stock;
+    message('msg-liste', '');
+    afficherLots();
+  }
+
+  // ====== FORMULAIRE ======
+  function montrerPhoto(url) {
+    const a = $('apercu'); a.innerHTML = '';
+    if (url) { const img = document.createElement('img'); img.src = url; img.alt = 'Photo du lot'; a.appendChild(img); }
+    else a.textContent = 'Pas de photo';
+    $('btn-photo-retirer').hidden = !url;
+  }
+
+  function ouvrirFormulaire(lot) {
+    enEdition = lot || null;
+    photoBlob = null; photoRetiree = false;
+    $('titre-formulaire').textContent = lot ? 'Modifier « ' + lot.nom + ' »' : 'Nouveau lot';
+    $('nom').value = lot ? lot.nom : '';
+    $('description').value = lot ? (lot.description || '') : '';
+    $('prix').value = lot ? lot.prix : '';
+    $('stock').value = lot ? lot.stock : '';
+    $('actif').checked = lot ? lot.actif : true;
+    montrerPhoto(lot ? lot.photo_url : null);
+    $('btn-supprimer').hidden = !lot;
+    message('msg-formulaire', '');
+    $('bloc-formulaire').hidden = false;
+    $('bloc-formulaire').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!lot) $('nom').focus();
+  }
+  function fermerFormulaire() { $('bloc-formulaire').hidden = true; enEdition = null; }
+
+  $('btn-nouveau').onclick = () => ouvrirFormulaire(null);
+  $('btn-annuler').onclick = fermerFormulaire;
+  $('btn-photo').onclick = () => $('fichier').click();
+  $('btn-photo-retirer').onclick = () => { photoBlob = null; photoRetiree = true; montrerPhoto(null); };
+
+  // Photo du téléphone (souvent 3 à 6 Mo) → carré de 800 px en JPEG, environ 100 Ko
+  $('fichier').onchange = async () => {
+    const f = $('fichier').files[0];
+    $('fichier').value = '';
+    if (!f) return;
+    try {
+      const bitmap = await createImageBitmap(f, { imageOrientation: 'from-image' });
+      const cote = Math.min(bitmap.width, bitmap.height);
+      const taille = Math.min(800, cote);
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = taille;
+      canvas.getContext('2d').drawImage(bitmap, (bitmap.width - cote) / 2, (bitmap.height - cote) / 2, cote, cote, 0, 0, taille, taille);
+      photoBlob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.82));
+      photoRetiree = false;
+      montrerPhoto(URL.createObjectURL(photoBlob));
+    } catch (e) {
+      message('msg-formulaire', 'Photo illisible, essaie une autre image.', 'erreur');
+    }
+  };
+
+  $('btn-enregistrer').onclick = async () => {
+    const nom = $('nom').value.trim();
+    const prix = parseInt($('prix').value, 10);
+    const stock = parseInt($('stock').value, 10);
+    if (!nom) return message('msg-formulaire', 'Donne un nom au lot.', 'erreur');
+    if (!(prix > 0)) return message('msg-formulaire', 'Le prix doit être d’au moins 1 point.', 'erreur');
+    if (!(stock >= 0)) return message('msg-formulaire', 'Indique le stock (0 ou plus).', 'erreur');
+
+    $('btn-enregistrer').disabled = true;
+    message('msg-formulaire', 'Enregistrement…');
+    try {
+      let photoUrl = enEdition ? enEdition.photo_url : null;
+      if (photoRetiree) photoUrl = null;
+      if (photoBlob) {
+        const chemin = commercant.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+        const { error } = await sb.storage.from('lots').upload(chemin, photoBlob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+        if (error) { message('msg-formulaire', 'La photo n’a pas pu être envoyée. Réessaie.', 'erreur'); return; }
+        photoUrl = sb.storage.from('lots').getPublicUrl(chemin).data.publicUrl;
+      }
+      const champs = { nom: nom, description: $('description').value.trim() || null, prix: prix, stock: stock, actif: $('actif').checked, photo_url: photoUrl };
+      const requete = enEdition
+        ? sb.from('lots').update(champs).eq('id', enEdition.id)
+        : sb.from('lots').insert(Object.assign({ commercant_id: commercant.id, ordre: lots.length + 1 }, champs));
+      const { error } = await requete;
+      if (error) { message('msg-formulaire', 'Enregistrement impossible. Réessaie.', 'erreur'); return; }
+      fermerFormulaire();
+      message('msg-liste', '✅ Lot enregistré.', 'ok');
+      await chargerLots();
+    } catch (e) {
+      message('msg-formulaire', 'Pas de connexion internet.', 'erreur');
+    } finally { $('btn-enregistrer').disabled = false; }
+  };
+
+  // Un lot déjà réservé par des clients ne peut pas être supprimé (historique) : on propose de le masquer
+  $('btn-supprimer').onclick = async () => {
+    if (!enEdition || !confirm('Supprimer « ' + enEdition.nom + ' » ?')) return;
+    const { error } = await sb.from('lots').delete().eq('id', enEdition.id);
+    if (error) {
+      return message('msg-formulaire', 'Ce lot a déjà été réservé : il ne peut pas être supprimé. Décoche « Visible dans la boutique » pour le retirer.', 'erreur');
+    }
+    fermerFormulaire();
+    message('msg-liste', 'Lot supprimé.', 'ok');
+    await chargerLots();
+  };
+
+  sb.auth.getSession().then(({ data }) => { if (data.session) ouvrir().catch(() => {}); });
+</script>
+</body>
+</html>
