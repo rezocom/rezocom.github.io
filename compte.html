@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes points</title>
+<style>
+  :root { --fond:#1a1033; --carte:#2a1b4d; --accent:#ffcc00; --texte:#fff; --gris:#b8acd6; --vert:#4ade80; --rouge:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--fond); color:var(--texte); min-height:100vh; display:flex; justify-content:center; }
+  main { width:100%; max-width:420px; padding:24px 18px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.sous { color:var(--gris); margin:0 0 24px; }
+  .carte { background:var(--carte); border-radius:16px; padding:20px; margin-bottom:16px; }
+  label { display:block; font-size:.9rem; color:var(--gris); margin-bottom:6px; }
+  input { width:100%; font-size:1.3rem; padding:14px; border-radius:10px; border:2px solid transparent; background:#fff; color:#111; }
+  input:focus { outline:none; border-color:var(--accent); }
+  button { width:100%; margin-top:14px; font-size:1.1rem; font-weight:700; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#1a1033; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  button.lien { background:none; color:var(--gris); font-weight:400; font-size:.95rem; text-decoration:underline; }
+  .msg { min-height:1.3em; margin-top:10px; font-size:.95rem; }
+  .msg.erreur { color:var(--rouge); }
+  .solde { text-align:center; }
+  .solde .chiffre { font-size:3.5rem; font-weight:800; color:var(--accent); line-height:1; }
+  .solde .unite { color:var(--gris); }
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #ffffff14; }
+  li:last-child { border-bottom:0; }
+  .plus { color:var(--vert); font-weight:700; } .moins { color:var(--rouge); font-weight:700; }
+  .petit { color:var(--gris); font-size:.85rem; }
+  .onglets { display:flex; gap:8px; margin-bottom:16px; }
+  .onglets button { margin:0; padding:12px 6px; font-size:.95rem; background:var(--carte); color:var(--gris); }
+  .onglets button.actif { background:var(--accent); color:#1a1033; }
+  .lots { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .lot { background:var(--carte); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+  .lot img, .lot .sans-photo { width:100%; aspect-ratio:1; object-fit:cover; background:#3b2a66; display:flex; align-items:center; justify-content:center; font-size:2.5rem; }
+  .lot .corps { padding:10px; display:flex; flex-direction:column; flex:1; }
+  .lot .nom { font-weight:700; }
+  .lot .desc { color:var(--gris); font-size:.8rem; margin:4px 0; flex:1; }
+  .lot .prix { color:var(--accent); font-weight:800; }
+  .lot button { margin-top:8px; padding:10px; font-size:.95rem; }
+  .resa { padding:12px 0; border-bottom:1px solid #ffffff14; }
+  .resa:last-child { border-bottom:0; }
+  .resa .code { font-family:monospace; font-size:1.3rem; letter-spacing:2px; color:var(--accent); }
+  .resa button { width:auto; margin-top:6px; padding:6px 12px; font-size:.85rem; background:#ffffff1a; color:var(--gris); }
+  .offre-client { background:var(--accent); color:#1a1033; border-radius:16px; padding:18px 20px; margin-bottom:16px; }
+  .offre-client .titre { font-size:1.35rem; font-weight:800; }
+  .offre-client p { margin:6px 0 0; font-size:.95rem; line-height:1.4; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- ÉCRAN 1 : numéro -->
+  <section id="ecran-numero">
+    <h1>Mes points 🎡</h1>
+    <p class="sous">Entre ton numéro pour recevoir un code par SMS.</p>
+    <div class="carte">
+      <label for="tel">Numéro de portable</label>
+      <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78">
+      <button id="btn-code">Recevoir mon code</button>
+      <div class="msg" id="msg-numero"></div>
+    </div>
+  </section>
+
+  <!-- ÉCRAN 2 : code -->
+  <section id="ecran-code" hidden>
+    <h1>Ton code</h1>
+    <p class="sous" id="info-code"></p>
+    <div class="carte">
+      <label for="code">Code reçu par SMS</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="1234">
+      <button id="btn-valider">Valider</button>
+      <div class="msg" id="msg-code"></div>
+      <button class="lien" id="btn-retour">Changer de numéro</button>
+    </div>
+  </section>
+
+  <!-- ÉCRAN 3 : compte -->
+  <section id="ecran-compte" hidden>
+    <h1 id="bonjour">Bonjour !</h1>
+    <p class="sous">Tes points se dépensent au stand ou dans la boutique.</p>
+    <div class="carte solde">
+      <div class="chiffre" id="solde">0</div>
+      <div class="unite">points</div>
+    </div>
+    <div class="onglets">
+      <button id="tab-points" class="actif">Mes points</button>
+      <button id="tab-boutique">Boutique 🎁</button>
+      <button id="tab-jeu">Jeu 🎯</button>
+    </div>
+
+    <div id="vue-points">
+      <div class="offre-client" id="bloc-offre" hidden>
+        <div class="titre" id="offre-titre"></div>
+        <p id="offre-texte"></p>
+      </div>
+      <div class="carte" id="bloc-carte" style="text-align:center" hidden>
+        <strong>Ma carte fidélité</strong>
+        <p class="petit" style="margin:4px 0 12px">Montre ce QR code au comptoir pour gagner ou dépenser tes points.</p>
+        <div style="display:inline-block;background:#fff;padding:6px;border-radius:12px;line-height:0"><canvas id="qr-carte"></canvas></div>
+        <div id="code-carte" style="font-family:monospace;letter-spacing:2px;margin-top:8px;color:var(--gris)"></div>
+      </div>
+      <div class="carte" id="bloc-resa" hidden>
+        <strong>À retirer au stand</strong>
+        <p class="petit">Montre ce code au comptoir lors de la prochaine foire.</p>
+        <div id="liste-resa"></div>
+      </div>
+      <div class="carte">
+        <strong>Derniers mouvements</strong>
+        <ul id="historique"></ul>
+        <p class="petit" id="vide" hidden>Aucun mouvement pour l'instant.</p>
+      </div>
+    </div>
+
+    <div id="vue-boutique" hidden>
+      <div class="msg" id="msg-boutique"></div>
+      <div class="lots" id="lots"></div>
+      <p class="petit" id="lots-vide" hidden>La boutique est vide pour le moment. Reviens bientôt !</p>
+    </div>
+
+    <div id="vue-jeu" hidden>
+      <div class="carte" style="padding:12px">
+        <canvas id="plateau" style="width:100%;display:block;border-radius:10px"></canvas>
+        <button id="btn-jouer">Lancer ma bille gratuite 🎱</button>
+        <div class="msg" id="msg-jeu" style="text-align:center;font-size:1.1rem"></div>
+        <p class="petit" style="text-align:center">1 partie gratuite par semaine, sans obligation d'achat.<br>Nouvelle partie chaque lundi.</p>
+      </div>
+    </div>
+
+    <button class="lien" id="btn-deco">Se déconnecter</button>
+  </section>
+</main>
+
+<script src="pachinko.js"></script>
+<script src="carte-qr.js"></script>
+<script>
+  // ⚠️ À remplacer : l'adresse de l'Edge Function "client" de ton projet Supabase
+  const API_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co/functions/v1/client';
+  // Commerçant : pris dans le lien (compte.html?c=dupont), sinon cette valeur par défaut
+  const COMMERCANT = new URLSearchParams(location.search).get('c') || 'dupont';
+
+  const $ = id => document.getElementById(id);
+  const MOTIFS = { machine: 'Gagné aux machines', cadeau: 'Cadeau', correction: 'Correction', reprise: 'Solde de départ',
+                   jeu: 'Jeu de la semaine', parrainage: 'Parrainage', boutique: 'Boutique', remboursement: 'Points rendus' };
+  let soldeActuel = 0;
+  let etatJeu = null;
+  let plateau = null;
+  let partieEnCours = false;
+  let catalogue = null;
+  let telephone = '';
+
+  // Stockage du jeton : protégé car le navigateur peut le refuser
+  const stock = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  async function api(donnees) {
+    // Envoi en text/plain : évite le blocage CORS d'Apps Script
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ commercant: COMMERCANT }, donnees)) });
+    return r.json();
+  }
+
+  function afficher(ecran) {
+    ['ecran-numero', 'ecran-code', 'ecran-compte'].forEach(id => $(id).hidden = id !== ecran);
+  }
+
+  function message(id, texte, erreur) {
+    $(id).textContent = texte || '';
+    $(id).className = 'msg' + (erreur ? ' erreur' : '');
+  }
+
+  function afficherCompte(c) {
+    $('bonjour').textContent = c.prenom ? 'Bonjour ' + c.prenom + ' !' : 'Bonjour !';
+    $('solde').textContent = c.solde.toLocaleString('fr-FR');
+    const ul = $('historique');
+    ul.innerHTML = '';
+    (c.historique || []).forEach(m => {
+      const li = document.createElement('li');
+      const gauche = document.createElement('span');
+      gauche.textContent = (MOTIFS[m.motif] || m.motif) + ' ';
+      const date = document.createElement('span');
+      date.className = 'petit';
+      date.textContent = m.date;
+      gauche.appendChild(document.createElement('br'));
+      gauche.appendChild(date);
+      const droite = document.createElement('span');
+      droite.className = m.points > 0 ? 'plus' : 'moins';
+      droite.textContent = (m.points > 0 ? '+' : '') + m.points;
+      li.append(gauche, droite);
+      ul.appendChild(li);
+    });
+    $('vide').hidden = (c.historique || []).length > 0;
+    soldeActuel = c.solde;
+    afficherOffre(c.offre);
+    if (c.carte && $('code-carte').textContent !== c.carte) {
+      CarteQR.dessiner($('qr-carte'), c.carte, 200);
+      $('code-carte').textContent = c.carte;
+      $('bloc-carte').hidden = false;
+    }
+    if (c.jeu) { etatJeu = c.jeu; majJeu(); }
+    afficherReservations(c.reservations || []);
+    if (catalogue) afficherLots();
+    afficher('ecran-compte');
+  }
+
+  function afficherReservations(liste) {
+    const enCours = liste.filter(r => r.statut === 'réservée');
+    const box = $('liste-resa');
+    box.innerHTML = '';
+    enCours.forEach(r => {
+      const div = document.createElement('div'); div.className = 'resa';
+      const nom = document.createElement('div'); nom.textContent = r.lot + ' · ' + r.points + ' pts';
+      const code = document.createElement('div'); code.className = 'code'; code.textContent = r.code;
+      const date = document.createElement('div'); date.className = 'petit'; date.textContent = 'Réservé le ' + r.date;
+      const btn = document.createElement('button'); btn.textContent = 'Annuler (points rendus)';
+      btn.onclick = () => annuler(r.code, r.lot);
+      div.append(nom, code, date, btn);
+      box.appendChild(div);
+    });
+    $('bloc-resa').hidden = enCours.length === 0;
+  }
+
+  function afficherLots() {
+    const grille = $('lots');
+    grille.innerHTML = '';
+    catalogue.forEach(l => {
+      const carte = document.createElement('div'); carte.className = 'lot';
+      let visuel;
+      if (l.photo) { visuel = document.createElement('img'); visuel.src = l.photo; visuel.alt = l.nom; visuel.loading = 'lazy'; }
+      else { visuel = document.createElement('div'); visuel.className = 'sans-photo'; visuel.textContent = '🎁'; }
+      const corps = document.createElement('div'); corps.className = 'corps';
+      const nom = document.createElement('div'); nom.className = 'nom'; nom.textContent = l.nom;
+      const desc = document.createElement('div'); desc.className = 'desc'; desc.textContent = l.description;
+      const prix = document.createElement('div'); prix.className = 'prix'; prix.textContent = l.prix.toLocaleString('fr-FR') + ' pts';
+      const btn = document.createElement('button');
+      if (l.stock < 1) { btn.textContent = 'Épuisé'; btn.disabled = true; }
+      else if (soldeActuel < l.prix) { btn.textContent = 'Encore ' + (l.prix - soldeActuel) + ' pts'; btn.disabled = true; }
+      else { btn.textContent = 'Réserver'; btn.onclick = () => reserver(l); }
+      corps.append(nom, desc, prix, btn);
+      carte.append(visuel, corps);
+      grille.appendChild(carte);
+    });
+    $('lots-vide').hidden = catalogue.length > 0;
+  }
+
+  async function chargerCatalogue() {
+    message('msg-boutique', 'Chargement…');
+    try {
+      const r = await api({ action: 'catalogue' });
+      catalogue = r.ok ? r.lots : [];
+      message('msg-boutique', '');
+      afficherLots();
+    } catch (e) { message('msg-boutique', 'Connexion impossible.', true); }
+  }
+
+  async function reserver(lot) {
+    if (!confirm('Réserver « ' + lot.nom + ' » pour ' + lot.prix + ' points ?\nTu le récupères au stand à la prochaine foire.')) return;
+    document.querySelectorAll('.lot button').forEach(b => b.disabled = true);
+    message('msg-boutique', 'Réservation…');
+    try {
+      const r = await api({ action: 'reserver', token: stock.get('jeton'), idLot: lot.id });
+      if (r.reconnecter) return deconnecter();
+      if (!r.ok) { message('msg-boutique', r.erreur, true); await chargerCatalogue(); return; }
+      await chargerCatalogue();
+      afficherCompte(r);
+      message('msg-boutique', '✅ ' + r.lot + ' réservé ! Ton code : ' + r.code);
+    } catch (e) { message('msg-boutique', 'Connexion impossible.', true); afficherLots(); }
+  }
+
+  async function annuler(code, nomLot) {
+    if (!confirm('Annuler la réservation « ' + nomLot + ' » ? Tes points te seront rendus.')) return;
+    try {
+      const r = await api({ action: 'annulerReservation', token: stock.get('jeton'), code: code });
+      if (r.reconnecter) return deconnecter();
+      if (!r.ok) return alert(r.erreur);
+      if (catalogue) await chargerCatalogue();
+      afficherCompte(r);
+    } catch (e) { alert('Connexion impossible.'); }
+  }
+
+  function majJeu() {
+    if (!etatJeu || partieEnCours) return;
+    $('tab-jeu').hidden = !etatJeu.actif;
+    if (etatJeu.dejaJoue) {
+      $('btn-jouer').disabled = true;
+      $('btn-jouer').textContent = 'Déjà joué cette semaine';
+      message('msg-jeu', 'Tu as gagné ' + etatJeu.gain + ' points cette semaine. Prochaine partie le lundi ' + etatJeu.prochaine + ' !');
+    } else {
+      $('btn-jouer').disabled = false;
+      $('btn-jouer').textContent = 'Lancer ma bille gratuite 🎱';
+      message('msg-jeu', '');
+    }
+  }
+
+  async function jouer() {
+    if (partieEnCours) return;
+    partieEnCours = true;
+    $('btn-jouer').disabled = true;
+    message('msg-jeu', '');
+    try {
+      const r = await api({ action: 'jouer', token: stock.get('jeton') });
+      if (r.reconnecter) { partieEnCours = false; return deconnecter(); }
+      if (!r.ok) { partieEnCours = false; message('msg-jeu', r.erreur, true); return; }
+      await plateau.lancer(r.caseGagnante);
+      message('msg-jeu', '🎉 +' + r.points + ' points ! Prochaine partie le lundi ' + r.prochaine + '.');
+      $('btn-jouer').textContent = 'Déjà joué cette semaine';
+      partieEnCours = false;
+      const maj = await api({ action: 'monCompte', token: stock.get('jeton') });
+      if (maj.ok) { afficherCompte(maj); message('msg-jeu', '🎉 +' + r.points + ' points ! Prochaine partie le lundi ' + r.prochaine + '.'); }
+    } catch (e) {
+      partieEnCours = false;
+      message('msg-jeu', 'Connexion impossible. Réessaie.', true);
+      $('btn-jouer').disabled = false;
+    }
+  }
+  $('btn-jouer').onclick = jouer;
+
+  // "lille-2026" → "Lille 2026"
+  function nomFoire(slug) {
+    return String(slug || '').split('-').map(m => m.charAt(0).toUpperCase() + m.slice(1)).join(' ');
+  }
+
+  function afficherOffre(o) {
+    if (!o) { $('bloc-offre').hidden = true; return; }
+    $('offre-titre').textContent = '🎟️ ' + o.jetons + ' jetons offerts';
+    $('offre-texte').textContent = (o.typeClient === 'nouveau'
+      ? 'Bienvenue ! Pour ta première visite sur la foire de '
+      : 'Merci pour ta fidélité ! Pour ta première visite sur la foire de ')
+      + nomFoire(o.foire) + ', présente ta carte au comptoir.';
+    $('bloc-offre').hidden = false;
+  }
+
+  function deconnecter() { const j = stock.get('jeton'); if (j) api({ action: 'deconnecter', token: j }).catch(() => {}); stock.del('jeton'); afficher('ecran-numero'); }
+
+  function onglet(nom) {
+    $('vue-points').hidden = nom !== 'points';
+    $('vue-boutique').hidden = nom !== 'boutique';
+    $('vue-jeu').hidden = nom !== 'jeu';
+    $('tab-points').classList.toggle('actif', nom === 'points');
+    $('tab-boutique').classList.toggle('actif', nom === 'boutique');
+    $('tab-jeu').classList.toggle('actif', nom === 'jeu');
+    if (nom === 'boutique' && !catalogue) chargerCatalogue();
+    if (nom === 'jeu' && etatJeu) {
+      if (!plateau) plateau = Pachinko.creer($('plateau'), etatJeu.cases);
+      if (!partieEnCours) plateau.dessiner();
+    }
+  }
+  $('tab-points').onclick = () => onglet('points');
+  $('tab-boutique').onclick = () => onglet('boutique');
+  $('tab-jeu').onclick = () => onglet('jeu');
+
+  $('btn-code').onclick = async () => {
+    const tel = $('tel').value.trim();
+    if (!tel) return message('msg-numero', 'Entre ton numéro.', true);
+    $('btn-code').disabled = true;
+    message('msg-numero', 'Envoi du SMS…');
+    try {
+      const r = await api({ action: 'demanderCode', telephone: tel });
+      if (!r.ok) return message('msg-numero', r.erreur, true);
+      telephone = tel;
+      message('msg-numero', '');
+      $('info-code').textContent = 'Envoyé au ' + tel + '. Il est valable 10 minutes.';
+      $('code').value = '';
+      afficher('ecran-code');
+      $('code').focus();
+    } catch (e) {
+      message('msg-numero', 'Connexion impossible. Vérifie ton réseau.', true);
+    } finally {
+      $('btn-code').disabled = false;
+    }
+  };
+
+  $('btn-valider').onclick = async () => {
+    const code = $('code').value.trim();
+    if (!/^\d{4}$/.test(code)) return message('msg-code', 'Le code fait 4 chiffres.', true);
+    $('btn-valider').disabled = true;
+    message('msg-code', 'Vérification…');
+    try {
+      const r = await api({ action: 'verifierCode', telephone: telephone, code: code });
+      if (!r.ok) return message('msg-code', r.erreur, true);
+      stock.set('jeton', r.token);
+      message('msg-code', '');
+      afficherCompte(r);
+    } catch (e) {
+      message('msg-code', 'Connexion impossible. Vérifie ton réseau.', true);
+    } finally {
+      $('btn-valider').disabled = false;
+    }
+  };
+
+  $('code').addEventListener('input', () => { if ($('code').value.length === 4) $('btn-valider').click(); });
+  $('btn-retour').onclick = () => afficher('ecran-numero');
+  $('btn-deco').onclick = deconnecter;
+
+  // Au chargement : si déjà connecté, on affiche directement le compte
+  (async () => {
+    const jeton = stock.get('jeton');
+    if (!jeton) return;
+    try {
+      const r = await api({ action: 'monCompte', token: jeton });
+      if (r.ok) afficherCompte(r); else stock.del('jeton');
+    } catch (e) {}
+  })();
+</script>
+</body>
+</html>

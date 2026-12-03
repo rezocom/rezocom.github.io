@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Campagnes SMS</title>
+<style>
+  :root { --fond:#0f172a; --carte:#1e293b; --accent:#38bdf8; --texte:#f1f5f9; --gris:#94a3b8; --vert:#22c55e; --rouge:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--fond); color:var(--texte); display:flex; justify-content:center; }
+  main { width:100%; max-width:560px; padding:18px; }
+  h1 { font-size:1.3rem; margin:0 0 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  h1 button { width:auto; margin:0; padding:6px 10px; font-size:.85rem; background:#334155; color:var(--texte); }
+  .carte { background:var(--carte); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:.85rem; color:var(--gris); margin:0 0 6px; }
+  input, select, textarea { width:100%; font-size:1.05rem; padding:12px; border-radius:10px; border:2px solid transparent; background:#fff; color:#111; font-family:inherit; }
+  textarea { min-height:120px; resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--accent); }
+  button { width:100%; margin-top:10px; font-size:1.05rem; font-weight:700; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#0f172a; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  button.envoyer { background:var(--vert); color:#fff; }
+  button.secondaire { background:#334155; color:var(--texte); }
+  .msg { min-height:1.3em; margin-top:8px; font-weight:600; }
+  .ok { color:var(--vert); } .erreur { color:var(--rouge); }
+  .bandeau { border-radius:12px; padding:12px 14px; margin-bottom:14px; font-weight:600; }
+  .bandeau.bloque { background:#450a0a; border:2px solid var(--rouge); }
+  .bandeau.ouvert { background:#14532d; border:2px solid var(--vert); }
+  .chiffres { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:4px; }
+  .chiffre { background:#0f172a; border-radius:10px; padding:10px; text-align:center; }
+  .chiffre b { display:block; font-size:1.5rem; color:var(--accent); }
+  .chiffre span { font-size:.8rem; color:var(--gris); }
+  .exemple { margin-top:12px; background:#e2e8f0; color:#0f172a; border-radius:16px 16px 16px 4px; padding:12px 14px; font-size:.95rem; line-height:1.4; white-space:pre-wrap; }
+  .aide { font-size:.85rem; color:var(--gris); margin-top:6px; line-height:1.4; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- CONNEXION DE L'ADMINISTRATEUR -->
+  <section id="ecran-connexion">
+    <h1>Campagnes SMS 📱</h1>
+    <div class="carte">
+      <label for="email">E-mail du compte administrateur</label>
+      <input id="email" type="email" autocomplete="username">
+      <label for="mdp" style="margin-top:12px">Mot de passe</label>
+      <input id="mdp" type="password" autocomplete="current-password">
+      <button id="btn-connexion">Se connecter</button>
+      <div class="msg erreur" id="msg-connexion"></div>
+    </div>
+  </section>
+
+  <!-- CAMPAGNES -->
+  <section id="ecran-campagnes" hidden>
+    <h1><span id="titre">Campagnes SMS</span> <button id="btn-deco">Déconnexion</button></h1>
+    <div class="bandeau" id="bandeau-creneau" hidden></div>
+
+    <div class="carte">
+      <label for="lieu">Destinataires</label>
+      <select id="lieu"><option value="">Tout le fichier</option></select>
+      <label for="message" style="margin-top:14px">Message</label>
+      <textarea id="message" placeholder="Ex. : {prenom}, on arrive à Lille samedi ! Des jetons t’attendent au stand."></textarea>
+      <p class="aide">{prenom} est remplacé par le prénom du client. Le nom du stand et la mention STOP sont ajoutés automatiquement. Évite ê, â, ô, î, û, ç et l’apostrophe courbe ’ (tape plutôt ') : ils font passer un SMS de 160 à 70 caractères.</p>
+      <div class="chiffres">
+        <div class="chiffre"><b id="nb-dest">–</b><span>destinataires</span></div>
+        <div class="chiffre"><b id="nb-seg">–</b><span>SMS par client</span></div>
+        <div class="chiffre"><b id="nb-credits">–</b><span>SMS au total</span></div>
+      </div>
+      <div class="exemple" id="exemple" hidden></div>
+      <button class="envoyer" id="btn-envoyer" disabled>Envoyer la campagne</button>
+      <div class="msg" id="msg-envoi"></div>
+    </div>
+
+    <div class="carte">
+      <label for="tel-stop">Un client a répondu STOP</label>
+      <input id="tel-stop" type="tel" inputmode="tel" placeholder="06 12 34 56 78">
+      <button class="secondaire" id="btn-stop">Ne plus lui envoyer de campagne</button>
+      <div class="msg" id="msg-stop"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+  // ⚠️ Mêmes valeurs que dans comptoir.html (Supabase > Project Settings > API)
+  const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_DWrhrtj7ibxprp5_mG776w_Pu7QTPy0';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const $ = id => document.getElementById(id);
+  let dernierApercu = null;
+  let minuterie = null;
+
+  async function api(donnees) {
+    const { data, error } = await sb.functions.invoke('campagne', { body: donnees });
+    if (error) {
+      if (error.context && error.context.status === 401) return { ok: false, erreur: 'Session expirée, reconnecte-toi.', reconnecter: true };
+      throw error;
+    }
+    return data;
+  }
+
+  function message(id, texte, type) {
+    $(id).textContent = texte || '';
+    $(id).className = 'msg' + (type ? ' ' + type : '');
+  }
+
+  function deconnecter(raison) {
+    sb.auth.signOut();
+    $('ecran-campagnes').hidden = true;
+    $('ecran-connexion').hidden = false;
+    message('msg-connexion', raison || '', 'erreur');
+  }
+
+  // "lille-2026" → "Lille 2026"
+  const nomLieu = s => String(s || '').split('-').map(m => m.charAt(0).toUpperCase() + m.slice(1)).join(' ');
+
+  async function apercu(premierAppel) {
+    try {
+      const r = await api({ action: 'apercu', lieu: $('lieu').value || null, message: $('message').value });
+      if (r.reconnecter) return deconnecter(r.erreur);
+      if (!r.ok) {
+        if (premierAppel) return deconnecter(r.erreur);
+        return message('msg-envoi', r.erreur, 'erreur');
+      }
+      dernierApercu = r;
+      $('titre').textContent = 'Campagnes · ' + r.commercant;
+      if (premierAppel) {
+        r.lieux.forEach(l => { const o = document.createElement('option'); o.value = l; o.textContent = nomLieu(l); $('lieu').appendChild(o); });
+      }
+      $('bandeau-creneau').hidden = false;
+      $('bandeau-creneau').className = 'bandeau ' + (r.creneau.ok ? 'ouvert' : 'bloque');
+      $('bandeau-creneau').textContent = r.creneau.ok ? '✅ Envoi possible maintenant.' : '⛔ ' + r.creneau.raison;
+      const avecMessage = $('message').value.trim().length > 0;
+      $('nb-dest').textContent = r.destinataires;
+      $('nb-seg').textContent = avecMessage ? r.segments : '–';
+      $('nb-credits').textContent = avecMessage ? r.credits : '–';
+      $('exemple').hidden = !avecMessage;
+      $('exemple').textContent = r.exemple;
+      $('btn-envoyer').disabled = !(avecMessage && r.destinataires > 0 && r.creneau.ok);
+      if (!r.mentionStop) message('msg-envoi', 'Mention STOP non renseignée pour ce commerçant : envoi impossible.', 'erreur');
+      else message('msg-envoi', '');
+      return true;
+    } catch (e) {
+      message('msg-envoi', 'Pas de connexion internet.', 'erreur');
+    }
+  }
+
+  function apercuDiffere() {
+    clearTimeout(minuterie);
+    minuterie = setTimeout(() => apercu(false), 500);
+  }
+
+  async function ouvrir() {
+    $('ecran-connexion').hidden = true;
+    $('ecran-campagnes').hidden = false;
+    await apercu(true);
+  }
+
+  $('btn-connexion').onclick = async () => {
+    const email = $('email').value.trim(), mdp = $('mdp').value;
+    if (!email || !mdp) return message('msg-connexion', 'Renseigne ton e-mail et ton mot de passe.', 'erreur');
+    $('btn-connexion').disabled = true;
+    try {
+      const { error } = await sb.auth.signInWithPassword({ email: email, password: mdp });
+      if (error) return message('msg-connexion', 'E-mail ou mot de passe incorrect.', 'erreur');
+      await ouvrir();
+    } catch (e) {
+      message('msg-connexion', 'Pas de connexion internet.', 'erreur');
+    } finally { $('btn-connexion').disabled = false; }
+  };
+
+  $('lieu').onchange = () => apercu(false);
+  $('message').oninput = apercuDiffere;
+
+  $('btn-envoyer').onclick = async () => {
+    const r0 = dernierApercu;
+    if (!r0) return;
+    const cible = $('lieu').value ? nomLieu($('lieu').value) : 'tout le fichier';
+    if (!confirm('Envoyer à ' + r0.destinataires + ' clients (' + cible + ') ?\n' + r0.credits + ' SMS au total.\n\nExemple :\n' + r0.exemple)) return;
+    $('btn-envoyer').disabled = true;
+    message('msg-envoi', 'Envoi en cours… ne ferme pas la page.');
+    try {
+      const r = await api({ action: 'envoyer', lieu: $('lieu').value || null, message: $('message').value });
+      if (r.reconnecter) return deconnecter(r.erreur);
+      if (!r.ok) return message('msg-envoi', r.erreur, 'erreur');
+      message('msg-envoi', '✅ ' + r.envoyes + ' SMS envoyés' + (r.erreurs ? ', ' + r.erreurs + ' en erreur (' + r.detail + ')' : '') + '.', r.erreurs ? 'erreur' : 'ok');
+      $('message').value = '';
+    } catch (e) {
+      message('msg-envoi', 'Connexion perdue pendant l’envoi : vérifie l’historique des campagnes avant de renvoyer.', 'erreur');
+    }
+  };
+
+  $('btn-stop').onclick = async () => {
+    const tel = $('tel-stop').value.trim();
+    if (!tel) return;
+    try {
+      const r = await api({ action: 'desinscrire', telephone: tel });
+      if (r.reconnecter) return deconnecter(r.erreur);
+      if (!r.ok) return message('msg-stop', r.erreur, 'erreur');
+      message('msg-stop', 'Numéro désinscrit ✅', 'ok');
+      $('tel-stop').value = '';
+      apercu(false);
+    } catch (e) { message('msg-stop', 'Pas de connexion internet.', 'erreur'); }
+  };
+
+  $('btn-deco').onclick = () => deconnecter('');
+  sb.auth.getSession().then(({ data }) => { if (data.session) ouvrir().catch(() => {}); });
+</script>
+</body>
+</html>

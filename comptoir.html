@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Comptoir</title>
+<style>
+  :root { --fond:#0f172a; --carte:#1e293b; --accent:#38bdf8; --texte:#f1f5f9; --gris:#94a3b8; --vert:#22c55e; --rouge:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--fond); color:var(--texte); display:flex; justify-content:center; }
+  main { width:100%; max-width:460px; padding:18px; }
+  h1 { font-size:1.3rem; margin:0 0 14px; display:flex; justify-content:space-between; align-items:center; }
+  h1 button { width:auto; margin:0; padding:6px 10px; font-size:.85rem; background:#334155; color:var(--texte); }
+  .carte { background:var(--carte); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:.85rem; color:var(--gris); margin-bottom:6px; }
+  input { width:100%; font-size:1.3rem; padding:12px; border-radius:10px; border:2px solid transparent; background:#fff; color:#111; }
+  input:focus { outline:none; border-color:var(--accent); }
+  button { width:100%; margin-top:10px; font-size:1.05rem; font-weight:700; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#0f172a; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  .grille { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .grille button { margin-top:0; background:var(--vert); color:#fff; }
+  button.retirer { background:var(--rouge); color:#fff; }
+  .ligne { display:flex; gap:8px; } .ligne > * { flex:1; }
+  .client-nom { font-size:1.2rem; font-weight:700; }
+  .client-solde { font-size:2.6rem; font-weight:800; color:var(--accent); }
+  .msg { min-height:1.3em; margin-top:8px; font-weight:600; }
+  .ok { color:var(--vert); } .erreur { color:var(--rouge); }
+  ul { list-style:none; padding:0; margin:8px 0 0; font-size:.9rem; color:var(--gris); }
+  li { display:flex; justify-content:space-between; padding:4px 0; }
+  .resa { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid #ffffff14; }
+  .resa:last-child { border-bottom:0; }
+  .resa .code { font-family:monospace; font-size:1.1rem; color:var(--accent); }
+  .resa .actions { display:flex; gap:6px; }
+  .resa .actions button { margin:0; width:auto; padding:10px 12px; font-size:.9rem; }
+  .resa .remettre { background:var(--vert); color:#fff; }
+  .resa .annuler { background:#334155; color:var(--texte); }
+  .foire-barre { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--carte); border-radius:12px; padding:10px 14px; margin-bottom:14px; }
+  .foire-barre strong { color:var(--accent); }
+  .foire-barre button { width:auto; margin:0; padding:8px 12px; font-size:.9rem; background:#334155; color:var(--texte); }
+  .foire-barre.vide { border:2px solid var(--rouge); }
+  .offre { border-radius:12px; padding:14px; margin-bottom:12px; }
+  .offre.dispo { background:#14532d; border:2px solid var(--vert); }
+  .offre.utilisee { background:#450a0a; border:2px solid var(--rouge); }
+  .offre.sans-foire { background:#334155; }
+  .offre .titre { font-size:1.15rem; font-weight:800; }
+  .offre button { background:var(--vert); color:#fff; font-size:1.1rem; }
+  select { width:100%; font-size:1.1rem; padding:12px; border-radius:10px; margin-bottom:8px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- CONNEXION DE L'ÉQUIPE -->
+  <section id="ecran-pin">
+    <h1>Comptoir 🎪</h1>
+    <div class="carte">
+      <label for="email">E-mail de ton compte d’équipe</label>
+      <input id="email" type="email" autocomplete="username" style="font-size:1.1rem">
+      <label for="pin" style="margin-top:12px">Mot de passe</label>
+      <input id="pin" type="password" autocomplete="current-password" style="font-size:1.1rem">
+      <button id="btn-pin">Se connecter</button>
+      <div class="msg erreur" id="msg-pin"></div>
+    </div>
+  </section>
+
+  <!-- COMPTOIR -->
+  <section id="ecran-comptoir" hidden>
+    <h1>Comptoir 🎪 <button id="btn-verrou">Verrouiller</button></h1>
+    <div class="foire-barre" id="foire-barre">
+      <span>📍 Foire : <strong id="foire-nom">non choisie</strong></span>
+      <button id="btn-foire">Changer</button>
+    </div>
+    <div class="carte" id="bloc-foire" hidden>
+      <label for="foire-liste">Foire en cours (pour tous les téléphones du stand)</label>
+      <select id="foire-liste"></select>
+      <input id="foire-nouvelle" type="text" placeholder="ou nouvelle foire : ex. Lille 2026" style="font-size:1rem">
+      <button id="btn-foire-ok">Valider</button>
+      <div class="msg erreur" id="msg-foire"></div>
+    </div>
+    <div class="carte">
+      <button id="btn-scan" style="margin-top:0;font-size:1.2rem;padding:18px">📷 Scanner la carte du client</button>
+      <div id="bloc-scan" hidden style="margin-top:10px;position:relative">
+        <video id="video" playsinline muted style="width:100%;border-radius:10px;background:#000;display:block"></video>
+        <div style="position:absolute;inset:18% 18%;border:3px solid var(--accent);border-radius:12px;pointer-events:none"></div>
+        <button id="btn-stop-scan" style="background:#334155;color:var(--texte)">Arrêter la caméra</button>
+      </div>
+      <label for="tel" style="margin-top:14px">ou saisir le numéro / le code carte</label>
+      <input id="tel" type="text" inputmode="text" autocapitalize="characters" placeholder="06 12 34 56 78 ou FID-…">
+      <button id="btn-chercher">Chercher</button>
+      <div class="msg" id="msg-chercher"></div>
+    </div>
+
+    <div id="bloc-client" hidden>
+      <div id="bloc-offre" class="offre" hidden></div>
+      <div class="carte">
+        <div class="client-nom" id="client-nom"></div>
+        <div class="client-solde"><span id="client-solde">0</span> <small style="font-size:1rem;color:var(--gris)">points</small></div>
+        <ul id="client-histo"></ul>
+      </div>
+
+      <div class="carte" id="bloc-resa" hidden>
+        <label>🎁 Lots réservés en ligne à remettre</label>
+        <div id="liste-resa"></div>
+      </div>
+
+      <div class="carte">
+        <label>Ajouter des points gagnés aux machines</label>
+        <div class="grille">
+          <button data-ajout="10">+10</button>
+          <button data-ajout="50">+50</button>
+          <button data-ajout="100">+100</button>
+        </div>
+        <div class="ligne" style="margin-top:8px">
+          <input id="ajout-libre" type="number" inputmode="numeric" min="1" placeholder="Autre">
+          <button id="btn-ajout-libre" style="margin-top:0;background:var(--vert);color:#fff">Ajouter</button>
+        </div>
+      </div>
+
+      <div class="carte">
+        <label>Retirer des points (cadeau remis)</label>
+        <input id="retrait" type="number" inputmode="numeric" min="1" placeholder="Nombre de points">
+        <input id="retrait-detail" type="text" placeholder="Cadeau (facultatif) : ex. grande peluche" style="margin-top:8px;font-size:1rem">
+        <button class="retirer" id="btn-retrait">Retirer</button>
+      </div>
+      <div class="msg" id="msg-action"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+  // ⚠️ À remplacer : Supabase > Project Settings > API (l'URL du projet et la clé "anon public", faite pour être publique)
+  const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_DWrhrtj7ibxprp5_mG776w_Pu7QTPy0';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const $ = id => document.getElementById(id);
+  let clientTel = ''; // identifiant du client affiché
+  let occupe = false;
+
+  const stock = {
+    get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+  };
+
+  // Appelle l'Edge Function "comptoir" avec le jeton du membre connecté (ajouté automatiquement)
+  async function api(donnees) {
+    const { data, error } = await sb.functions.invoke('comptoir', { body: donnees });
+    if (error) {
+      if (error.context && error.context.status === 401) return { ok: false, erreur: 'Session expirée, reconnecte-toi.', pinInvalide: true };
+      throw error;
+    }
+    return data;
+  }
+
+  function message(id, texte, type) {
+    $(id).textContent = texte || '';
+    $(id).className = 'msg' + (type ? ' ' + type : '');
+  }
+
+  function verrouiller(raison) {
+    sb.auth.signOut();
+    $('pin').value = '';
+    $('ecran-comptoir').hidden = true;
+    $('ecran-pin').hidden = false;
+    message('msg-pin', raison || '', 'erreur');
+  }
+
+  function afficherClient(c) {
+    clientTel = c.clientId;
+    $('client-nom').textContent = (c.prenom || 'Client') + ' · ' + (c.telMasque || '');
+    $('client-solde').textContent = c.solde.toLocaleString('fr-FR');
+    const ul = $('client-histo');
+    ul.innerHTML = '';
+    (c.historique || []).forEach(m => {
+      const li = document.createElement('li');
+      const g = document.createElement('span'); g.textContent = m.date + ' · ' + m.motif;
+      const d = document.createElement('span'); d.textContent = (m.points > 0 ? '+' : '') + m.points;
+      li.append(g, d); ul.appendChild(li);
+    });
+    afficherReservations(c.reservations || []);
+    afficherOffre(c.offre);
+    $('bloc-client').hidden = false;
+  }
+
+  // ====== FOIRE EN COURS + OFFRE DE BIENVENUE ======
+  function afficherConfig(cfg) {
+    $('foire-nom').textContent = cfg.foire || 'non choisie';
+    $('foire-barre').classList.toggle('vide', !cfg.foire);
+    const sel = $('foire-liste');
+    sel.innerHTML = '';
+    const vide = document.createElement('option'); vide.value = ''; vide.textContent = '— Choisir une foire connue —';
+    sel.appendChild(vide);
+    (cfg.foires || []).forEach(f => {
+      const o = document.createElement('option'); o.value = f; o.textContent = f;
+      if (f === cfg.foire) o.selected = true;
+      sel.appendChild(o);
+    });
+    $('foire-barre').hidden = cfg.offreActive === false;
+  }
+
+  $('btn-foire').onclick = () => { $('bloc-foire').hidden = !$('bloc-foire').hidden; message('msg-foire', ''); };
+  $('btn-foire-ok').onclick = async () => {
+    const foire = $('foire-nouvelle').value.trim() || $('foire-liste').value;
+    if (!foire) return message('msg-foire', 'Choisis ou tape une foire.', 'erreur');
+    try {
+      const r = await api({ action: 'comptoirFoire', foire: foire });
+      if (r.pinInvalide) return verrouiller(r.erreur);
+      if (!r.ok) return message('msg-foire', r.erreur, 'erreur');
+      afficherConfig(r);
+      $('foire-nouvelle').value = '';
+      $('bloc-foire').hidden = true;
+      if (clientTel) { const maj = await api({ action: 'comptoirClient', client: clientTel }); if (maj.ok) afficherClient(maj); }
+    } catch (e) { message('msg-foire', 'Pas de connexion internet.', 'erreur'); }
+  };
+
+  function afficherOffre(o) {
+    const box = $('bloc-offre');
+    box.innerHTML = '';
+    if (!o || !o.active) { box.hidden = true; return; }
+    const titre = document.createElement('div'); titre.className = 'titre';
+    const info = document.createElement('div'); info.style.marginTop = '4px';
+    if (!o.foire) {
+      box.className = 'offre sans-foire';
+      titre.textContent = '🎟️ Offre de bienvenue';
+      info.textContent = 'Choisis la foire en cours (en haut) pour savoir si le client y a droit.';
+      box.append(titre, info);
+    } else if (o.dejaUtilisee) {
+      box.className = 'offre utilisee';
+      titre.textContent = '❌ Offre déjà utilisée sur cette foire';
+      info.textContent = o.jetonsDonnes + ' jetons donnés le ' + o.date + ' (' + o.foire + ').';
+      box.append(titre, info);
+    } else {
+      box.className = 'offre dispo';
+      const nouveau = o.typeClient === 'nouveau';
+      titre.textContent = '✅ Offre de bienvenue : ' + o.jetons + ' jetons';
+      info.textContent = (nouveau
+        ? 'Nouvelle carte (aucun point encore cumulé)'
+        : 'Client déjà fidèle (il a déjà cumulé des points)') + ' · 1re visite sur ' + o.foire + '.';
+      const btn = document.createElement('button');
+      btn.textContent = '🎟️ J\'ai donné les ' + o.jetons + ' jetons';
+      btn.onclick = () => donnerOffre(o);
+      box.append(titre, info, btn);
+    }
+    box.hidden = false;
+  }
+
+  async function donnerOffre(o) {
+    if (occupe || !clientTel) return;
+    if (!confirm('Confirmer : ' + o.jetons + ' jetons gratuits donnés à ce client pour ' + o.foire + ' ?')) return;
+    occupe = true;
+    message('msg-action', 'Enregistrement…');
+    try {
+      const r = await api({ action: 'comptoirOffre', client: clientTel });
+      if (r.pinInvalide) return verrouiller(r.erreur);
+      if (!r.ok) {
+        message('msg-action', r.erreur, 'erreur');
+        const maj = await api({ action: 'comptoirClient', client: clientTel });
+        if (maj.ok) afficherClient(maj);
+        return;
+      }
+      afficherClient(r);
+      message('msg-action', 'Offre enregistrée ✅', 'ok');
+    } catch (e) {
+      message('msg-action', 'Pas de connexion : vérifie la fiche avant de redonner des jetons.', 'erreur');
+    } finally { occupe = false; }
+  }
+
+  function afficherReservations(liste) {
+    const box = $('liste-resa');
+    box.innerHTML = '';
+    liste.forEach(r => {
+      const div = document.createElement('div'); div.className = 'resa';
+      const info = document.createElement('div');
+      const code = document.createElement('div'); code.className = 'code'; code.textContent = r.code;
+      const lot = document.createElement('div'); lot.textContent = r.lot + ' · ' + r.points + ' pts';
+      const date = document.createElement('div'); date.style.cssText = 'font-size:.8rem;color:var(--gris)'; date.textContent = r.date;
+      info.append(code, lot, date);
+      const actions = document.createElement('div'); actions.className = 'actions';
+      const ok = document.createElement('button'); ok.className = 'remettre'; ok.textContent = 'Remis ✓';
+      ok.onclick = () => clotureResa(r.code, 'remise', 'Confirmer la remise de « ' + r.lot + ' » ?');
+      const ko = document.createElement('button'); ko.className = 'annuler'; ko.textContent = 'Annuler';
+      ko.onclick = () => clotureResa(r.code, 'annulation', 'Annuler « ' + r.lot + ' » et rendre ' + r.points + ' points ?');
+      actions.append(ok, ko);
+      div.append(info, actions);
+      box.appendChild(div);
+    });
+    $('bloc-resa').hidden = liste.length === 0;
+  }
+
+  async function clotureResa(code, decision, question) {
+    if (occupe || !confirm(question)) return;
+    occupe = true;
+    message('msg-action', 'Enregistrement…');
+    try {
+      const r = await api({ action: 'comptoirReservation', code: code, decision: decision, client: clientTel });
+      if (r.pinInvalide) return verrouiller(r.erreur);
+      if (!r.ok) return message('msg-action', r.erreur, 'erreur');
+      message('msg-action', decision === 'remise' ? 'Lot remis ✅' : 'Réservation annulée, points rendus ✅', 'ok');
+      afficherClient(r);
+    } catch (e) {
+      message('msg-action', 'Pas de connexion : vérifie la fiche avant de refaire l\'opération.', 'erreur');
+    } finally { occupe = false; }
+  }
+
+  async function ouvrirComptoir() {
+    const r = await api({ action: 'comptoirConfig' });
+    if (!r.ok) return verrouiller(r.erreur);
+    afficherConfig(r);
+    $('ecran-pin').hidden = true;
+    $('ecran-comptoir').hidden = false;
+    $('tel').focus();
+  }
+
+  $('btn-pin').onclick = async () => {
+    const email = $('email').value.trim(), mdp = $('pin').value;
+    if (!email || !mdp) return message('msg-pin', 'Renseigne ton e-mail et ton mot de passe.', 'erreur');
+    $('btn-pin').disabled = true;
+    message('msg-pin', '');
+    try {
+      const { error } = await sb.auth.signInWithPassword({ email: email, password: mdp });
+      if (error) return message('msg-pin', 'E-mail ou mot de passe incorrect.', 'erreur');
+      await ouvrirComptoir();
+    } catch (e) {
+      message('msg-pin', 'Pas de connexion internet.', 'erreur');
+    } finally { $('btn-pin').disabled = false; }
+  };
+
+  $('btn-chercher').onclick = async () => {
+    const tel = $('tel').value.trim();
+    if (!tel) return;
+    $('bloc-client').hidden = true;
+    message('msg-action', '');
+    message('msg-chercher', 'Recherche…');
+    try {
+      const r = await api({ action: 'comptoirClient', telephone: tel });
+      if (r.pinInvalide) return verrouiller(r.erreur);
+      if (!r.ok) return message('msg-chercher', r.erreur, 'erreur');
+      message('msg-chercher', '');
+      afficherClient(r);
+    } catch (e) {
+      message('msg-chercher', 'Pas de connexion internet.', 'erreur');
+    }
+  };
+  $('tel').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-chercher').click(); });
+
+  async function mouvement(points, motif, detail) {
+    if (occupe || !clientTel) return;
+    occupe = true;
+    document.querySelectorAll('#bloc-client button').forEach(b => b.disabled = true);
+    message('msg-action', 'Enregistrement…');
+    try {
+      const r = await api({ action: 'comptoirMouvement', client: clientTel, points: points, motif: motif, detail: detail || '' });
+      if (r.pinInvalide) return verrouiller(r.erreur);
+      if (!r.ok) return message('msg-action', r.erreur, 'erreur');
+      message('msg-action', (points > 0 ? '+' : '') + points + ' points ✅ Nouveau solde : ' + r.solde, 'ok');
+      const maj = await api({ action: 'comptoirClient', client: clientTel });
+      if (maj.ok) afficherClient(maj);
+    } catch (e) {
+      message('msg-action', 'Pas de connexion : vérifie la fiche avant de refaire l\'opération.', 'erreur');
+    } finally {
+      occupe = false;
+      document.querySelectorAll('#bloc-client button').forEach(b => b.disabled = false);
+    }
+  }
+
+  document.querySelectorAll('[data-ajout]').forEach(b => b.onclick = () => mouvement(Number(b.dataset.ajout), 'machine'));
+  $('btn-ajout-libre').onclick = () => {
+    const n = parseInt($('ajout-libre').value, 10);
+    if (n > 0) { mouvement(n, 'machine'); $('ajout-libre').value = ''; }
+  };
+  $('btn-retrait').onclick = () => {
+    const n = parseInt($('retrait').value, 10);
+    if (!(n > 0)) return message('msg-action', 'Indique le nombre de points à retirer.', 'erreur');
+    if (!confirm('Retirer ' + n + ' points à ce client ?')) return;
+    mouvement(-n, 'cadeau', $('retrait-detail').value.trim());
+    $('retrait').value = ''; $('retrait-detail').value = '';
+  };
+  $('btn-verrou').onclick = () => { arreterScan(); verrouiller(''); };
+
+  // ====== SCAN DE LA CARTE QR ======
+  // 1) Détecteur intégré au navigateur (Chrome Android) ; 2) sinon bibliothèque jsQR chargée à la demande (iPhone…)
+  const JSQR_URL = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+  let flux = null, scanActif = false, detecteur = null;
+  const tampon = document.createElement('canvas');
+  const ctxTampon = tampon.getContext('2d', { willReadFrequently: true });
+
+  function chargerJsQR() {
+    if (window.jsQR) return Promise.resolve(true);
+    return new Promise(ok => {
+      const sc = document.createElement('script');
+      sc.src = JSQR_URL;
+      sc.onload = () => ok(!!window.jsQR);
+      sc.onerror = () => ok(false);
+      document.head.appendChild(sc);
+    });
+  }
+
+  async function demarrerScan() {
+    message('msg-chercher', '');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      return message('msg-chercher', 'Caméra non disponible sur ce navigateur : saisis le code carte.', 'erreur');
+    if (!detecteur && 'BarcodeDetector' in window) {
+      try {
+        const formats = await BarcodeDetector.getSupportedFormats();
+        if (formats.indexOf('qr_code') !== -1) detecteur = new BarcodeDetector({ formats: ['qr_code'] });
+      } catch (e) {}
+    }
+    if (!detecteur && !(await chargerJsQR()))
+      return message('msg-chercher', 'Lecteur QR indisponible (pas de connexion ?) : saisis le code carte.', 'erreur');
+    try {
+      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    } catch (e) {
+      return message('msg-chercher', 'Accès à la caméra refusé. Autorise-le dans les réglages du navigateur.', 'erreur');
+    }
+    const video = $('video');
+    video.srcObject = flux;
+    await video.play();
+    $('bloc-scan').hidden = false;
+    $('btn-scan').hidden = true;
+    $('bloc-client').hidden = true;
+    scanActif = true;
+    boucleScan();
+  }
+
+  function arreterScan() {
+    scanActif = false;
+    if (flux) flux.getTracks().forEach(t => t.stop());
+    flux = null;
+    $('bloc-scan').hidden = true;
+    $('btn-scan').hidden = false;
+  }
+
+  async function lireImage(video) {
+    if (detecteur) {
+      const codes = await detecteur.detect(video);
+      return codes.length ? codes[0].rawValue : null;
+    }
+    const l = Math.min(640, video.videoWidth), h = Math.round(video.videoHeight * l / video.videoWidth);
+    tampon.width = l; tampon.height = h;
+    ctxTampon.drawImage(video, 0, 0, l, h);
+    const img = ctxTampon.getImageData(0, 0, l, h);
+    const r = window.jsQR(img.data, l, h, { inversionAttempts: 'dontInvert' });
+    return r ? r.data : null;
+  }
+
+  async function boucleScan() {
+    if (!scanActif) return;
+    const video = $('video');
+    let texte = null;
+    if (video.readyState >= 2 && video.videoWidth) {
+      try { texte = await lireImage(video); } catch (e) {}
+    }
+    if (texte && /^FID-[A-Z0-9]{8}$/i.test(texte.trim())) {
+      arreterScan();
+      if (navigator.vibrate) navigator.vibrate(120);
+      $('tel').value = texte.trim().toUpperCase();
+      $('btn-chercher').click();
+      return;
+    }
+    setTimeout(boucleScan, 120);
+  }
+
+  $('btn-scan').onclick = demarrerScan;
+  $('btn-stop-scan').onclick = arreterScan;
+
+  // Déjà connecté sur ce téléphone ? On ouvre directement le comptoir.
+  sb.auth.getSession().then(({ data }) => { if (data.session) ouvrirComptoir().catch(() => {}); });
+</script>
+</body>
+</html>
