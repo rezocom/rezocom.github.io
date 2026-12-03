@@ -46,6 +46,18 @@
   .offre .titre { font-size:1.15rem; font-weight:800; }
   .offre button { background:var(--vert); color:#fff; font-size:1.1rem; }
   select { width:100%; font-size:1.1rem; padding:12px; border-radius:10px; margin-bottom:8px; }
+  button.secondaire { background:#334155; color:var(--texte); margin:0 0 14px; }
+  .prep-entete { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+  .prep-entete label { margin:0; }
+  .prep-entete button { width:auto; margin:0; padding:8px 12px; font-size:.9rem; background:#334155; color:var(--texte); }
+  .prep-resume { list-style:none; padding:0; margin:0 0 16px; color:var(--texte); font-size:1.05rem; }
+  .prep-resume li { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #ffffff14; }
+  .prep-resume li b { color:var(--accent); font-size:1.2rem; }
+  .prep-client { padding:10px 0; border-bottom:1px solid #ffffff14; }
+  .prep-client:last-child { border-bottom:0; }
+  .prep-client .qui { font-weight:700; }
+  .prep-client .quoi { color:var(--gris); font-size:.9rem; margin-top:2px; }
+  .prep-client .code { font-family:monospace; color:var(--accent); }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -70,6 +82,14 @@
     <div class="foire-barre" id="foire-barre">
       <span>📍 Foire : <strong id="foire-nom">non choisie</strong></span>
       <button id="btn-foire">Changer</button>
+    </div>
+    <button class="secondaire" id="btn-preparer">📦 Lots réservés à préparer</button>
+    <div class="carte" id="bloc-preparer" hidden>
+      <div class="prep-entete"><label>À sortir de la réserve</label><button id="btn-preparer-maj">Actualiser</button></div>
+      <ul class="prep-resume" id="prep-resume"></ul>
+      <label>Par client (à étiqueter au prénom)</label>
+      <div id="prep-detail"></div>
+      <div class="msg" id="msg-preparer"></div>
     </div>
     <div class="carte" id="bloc-foire" hidden>
       <label for="foire-liste">Foire en cours (pour tous les téléphones du stand)</label>
@@ -200,6 +220,46 @@
     });
     $('foire-barre').hidden = cfg.offreActive === false;
   }
+
+  // ====== LOTS RÉSERVÉS À PRÉPARER (montage du stand) ======
+  async function chargerAPreparer() {
+    message('msg-preparer', 'Chargement…');
+    try {
+      const r = await api({ action: 'comptoirAPreparer' });
+      if (r.pinInvalide) return verrouiller(r.erreur);
+      if (!r.ok) return message('msg-preparer', r.erreur, 'erreur');
+      const total = r.detail.length;
+      $('btn-preparer').textContent = '📦 Lots réservés à préparer (' + total + ')';
+      const ul = $('prep-resume');
+      ul.innerHTML = '';
+      r.resume.forEach(x => {
+        const li = document.createElement('li');
+        const nom = document.createElement('span'); nom.textContent = x.lot;
+        const n = document.createElement('b'); n.textContent = '× ' + x.nombre;
+        li.append(nom, n); ul.appendChild(li);
+      });
+      const box = $('prep-detail');
+      box.innerHTML = '';
+      r.detail.forEach(x => {
+        const d = document.createElement('div'); d.className = 'prep-client';
+        const qui = document.createElement('div'); qui.className = 'qui'; qui.textContent = (x.prenom || 'Client') + ' · ' + x.telMasque;
+        const quoi = document.createElement('div'); quoi.className = 'quoi';
+        quoi.append(x.lot + ' · réservé le ' + x.date + ' · ');
+        const code = document.createElement('span'); code.className = 'code'; code.textContent = x.code;
+        quoi.appendChild(code);
+        d.append(qui, quoi); box.appendChild(d);
+      });
+      message('msg-preparer', total ? '' : 'Aucun lot réservé en ligne pour le moment.');
+    } catch (e) {
+      message('msg-preparer', 'Pas de connexion internet.', 'erreur');
+    }
+  }
+  $('btn-preparer').onclick = () => {
+    const ouvrir = $('bloc-preparer').hidden;
+    $('bloc-preparer').hidden = !ouvrir;
+    if (ouvrir) chargerAPreparer();
+  };
+  $('btn-preparer-maj').onclick = chargerAPreparer;
 
   $('btn-foire').onclick = () => { $('bloc-foire').hidden = !$('bloc-foire').hidden; message('msg-foire', ''); };
   $('btn-foire-ok').onclick = async () => {
