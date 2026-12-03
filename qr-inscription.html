@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Affiche QR d’inscription</title>
+<style>
+  :root { --fond:#0f172a; --carte:#1e293b; --accent:#38bdf8; --texte:#f1f5f9; --gris:#94a3b8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--fond); color:var(--texte); display:flex; justify-content:center; }
+  main { width:100%; max-width:560px; padding:18px; }
+  h1 { font-size:1.3rem; margin:0 0 14px; }
+  .carte { background:var(--carte); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:.85rem; color:var(--gris); margin:12px 0 6px; }
+  label:first-child { margin-top:0; }
+  input { width:100%; font-size:1.05rem; padding:12px; border-radius:10px; border:2px solid transparent; background:#fff; color:#111; }
+  input:focus { outline:none; border-color:var(--accent); }
+  button { width:100%; margin-top:14px; font-size:1.05rem; font-weight:700; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#0f172a; cursor:pointer; }
+  .lien { font-size:.85rem; color:var(--gris); word-break:break-all; margin-top:10px; }
+
+  /* L'affiche, telle qu'elle sera imprimée */
+  .affiche { background:#1a1033; color:#fff; border-radius:16px; padding:32px 24px; text-align:center; }
+  .affiche .titre { font-size:2rem; font-weight:800; line-height:1.15; margin:0; }
+  .affiche .offre { display:inline-block; background:#ffcc00; color:#1a1033; font-weight:800; font-size:1.25rem; border-radius:999px; padding:8px 20px; margin:16px 0 20px; }
+  .affiche .cadre { display:inline-block; background:#fff; padding:14px; border-radius:16px; line-height:0; }
+  .affiche .bas { margin:18px 0 0; font-size:1.05rem; color:#e9e3ff; }
+  .affiche .lieu { margin:6px 0 0; font-size:.95rem; color:#b8acd6; }
+
+  @media print {
+    @page { size:A4; margin:12mm; }
+    body { background:#fff; }
+    main { max-width:none; padding:0; }
+    .reglages, h1 { display:none; }
+    .affiche { -webkit-print-color-adjust:exact; print-color-adjust:exact; min-height:270mm; display:flex; flex-direction:column; justify-content:center; padding:20mm 12mm; }
+    .affiche .titre { font-size:34pt; }
+    .affiche .offre { font-size:20pt; padding:10pt 26pt; }
+    .affiche .bas { font-size:16pt; }
+    .affiche .lieu { font-size:13pt; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Affiche QR d’inscription</h1>
+  <div class="carte reglages">
+    <label for="slug">Identifiant du commerçant (son « slug »)</label>
+    <input id="slug" placeholder="dupont">
+    <label for="lieu">Foire ou lieu</label>
+    <input id="lieu" placeholder="Lille 2026">
+    <label for="offre">Texte de l’offre</label>
+    <input id="offre" value="20 jetons offerts à ta 1re visite">
+    <div class="lien" id="lien"></div>
+    <button id="btn-imprimer">Imprimer l’affiche</button>
+  </div>
+
+  <div class="affiche" id="affiche">
+    <p class="titre">Crée ta carte fidélité</p>
+    <div class="offre" id="texte-offre">20 jetons offerts à ta 1re visite</div>
+    <div><div class="cadre"><canvas id="qr"></canvas></div></div>
+    <p class="bas">Scanne avec l’appareil photo de ton téléphone</p>
+    <p class="lieu" id="texte-lieu"></p>
+  </div>
+</main>
+
+<script src="carte-qr.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const slug = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+  // L'affiche pointe vers inscription.html, dans le même dossier que cette page
+  function lienInscription() {
+    const base = location.href.replace(/[^/]*$/, '') + 'inscription.html';
+    const c = slug($('slug').value), l = slug($('lieu').value);
+    return base + '?c=' + encodeURIComponent(c) + (l ? '&lieu=' + encodeURIComponent(l) : '');
+  }
+
+  function maj() {
+    const lien = lienInscription();
+    $('lien').textContent = slug($('slug').value) ? 'Lien du QR : ' + lien : 'Renseigne l’identifiant du commerçant.';
+    $('texte-offre').textContent = $('offre').value;
+    $('texte-offre').hidden = !$('offre').value.trim();
+    $('texte-lieu').textContent = $('lieu').value.trim();
+    CarteQR.dessiner($('qr'), lien, 260);
+  }
+
+  ['slug', 'lieu', 'offre'].forEach(id => $(id).addEventListener('input', maj));
+  $('btn-imprimer').onclick = () => {
+    if (!slug($('slug').value)) { $('slug').focus(); return; }
+    window.print();
+  };
+  maj();
+</script>
+</body>
+</html>
