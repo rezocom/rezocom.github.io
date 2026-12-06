@@ -55,6 +55,7 @@
   .stock b { min-width:34px; text-align:center; font-size:1.1rem; }
   .lot .modifier { width:auto; margin:0; padding:10px 12px; font-size:.9rem; background:#334155; color:var(--texte); flex:none; }
   .vide { color:var(--gris); text-align:center; padding:12px 0; }
+  .en-console #btn-deco { display:none !important; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -116,9 +117,14 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
   // ⚠️ Mêmes valeurs que dans comptoir.html (Supabase > Project Settings > API)
-  const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
+    const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_DWrhrtj7ibxprp5_mG776w_Pu7QTPy0';
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // Ouverte dans la console d'administration (admin.html) : la console gère la connexion
+  const EN_CONSOLE = window.parent !== window && new URLSearchParams(location.search).has('console');
+  if (EN_CONSOLE) { document.documentElement.classList.add('en-console'); document.getElementById('ecran-connexion').hidden = true; }
+  function sortieConsole(raison) { window.parent.postMessage({ rezocom: 'deconnexion', raison: raison || '' }, location.origin); }
 
   const $ = id => document.getElementById(id);
   let commercant = null;      // { id, nom, role }
@@ -133,6 +139,7 @@
   }
 
   function deconnecter(raison) {
+    if (EN_CONSOLE) return sortieConsole(raison);
     sb.auth.signOut();
     $('ecran-catalogue').hidden = true;
     $('ecran-connexion').hidden = false;
@@ -316,7 +323,10 @@
     await chargerLots();
   };
 
-  sb.auth.getSession().then(({ data }) => { if (data.session) ouvrir().catch(() => {}); });
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session) ouvrir().catch(() => {});
+    else if (EN_CONSOLE) sortieConsole();
+  });
 </script>
 </body>
 </html>

@@ -58,6 +58,7 @@
   .prep-client .qui { font-weight:700; }
   .prep-client .quoi { color:var(--gris); font-size:.9rem; margin-top:2px; }
   .prep-client .code { font-family:monospace; color:var(--accent); }
+  .en-console #btn-verrou { display:none !important; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -151,9 +152,14 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
   // ⚠️ À remplacer : Supabase > Project Settings > API (l'URL du projet et la clé "anon public", faite pour être publique)
-  const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
+    const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_DWrhrtj7ibxprp5_mG776w_Pu7QTPy0';
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // Ouverte dans la console d'administration (admin.html) : la console gère la connexion
+  const EN_CONSOLE = window.parent !== window && new URLSearchParams(location.search).has('console');
+  if (EN_CONSOLE) { document.documentElement.classList.add('en-console'); document.getElementById('ecran-pin').hidden = true; }
+  function sortieConsole(raison) { window.parent.postMessage({ rezocom: 'deconnexion', raison: raison || '' }, location.origin); }
 
   const $ = id => document.getElementById(id);
   let clientTel = ''; // identifiant du client affiché
@@ -181,6 +187,7 @@
   }
 
   function verrouiller(raison) {
+    if (EN_CONSOLE) return sortieConsole(raison);
     sb.auth.signOut();
     $('pin').value = '';
     $('ecran-comptoir').hidden = true;
@@ -527,7 +534,10 @@
   $('btn-stop-scan').onclick = arreterScan;
 
   // Déjà connecté sur ce téléphone ? On ouvre directement le comptoir.
-  sb.auth.getSession().then(({ data }) => { if (data.session) ouvrirComptoir().catch(() => {}); });
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session) ouvrirComptoir().catch(() => {});
+    else if (EN_CONSOLE) sortieConsole();
+  });
 </script>
 </body>
 </html>
