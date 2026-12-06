@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1B1F4B">
+<title>Rezocom · Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cpath d='M40 13 A18 18 0 1 0 43 30' fill='none' stroke='%23FF6B4A' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M33 6 L43 13 L34 21' fill='none' stroke='%23FF6B4A' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root { --nuit:#1B1F4B; --nuit2:#2A2F66; --corail:#FF6B4A; --creme:#FAF7F2; --gris:#CDD0EA; --fond:#0f172a; --rouge:#ef4444; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { font-family:system-ui,-apple-system,'Segoe UI',sans-serif; background:var(--fond); color:var(--creme); }
+  [hidden] { display:none !important; }
+  .logo { display:inline-flex; align-items:center; font-weight:800; letter-spacing:-1px; line-height:1; color:var(--creme); }
+  .logo svg { margin:3px 1px 0; }
+
+  /* ===== Connexion ===== */
+  #ecran-connexion { min-height:100%; display:flex; align-items:center; justify-content:center; padding:24px; background:var(--nuit); }
+  .boite { width:100%; max-width:380px; }
+  .boite .logo { font-size:40px; }
+  .boite .slogan { color:var(--gris); margin:8px 0 28px; }
+  .carte { background:var(--nuit2); border-radius:16px; padding:20px; }
+  label { display:block; font-size:.85rem; color:var(--gris); margin:0 0 6px; }
+  input { width:100%; font-size:1.05rem; padding:12px; border-radius:10px; border:2px solid transparent; background:#fff; color:#111; margin-bottom:14px; }
+  input:focus { outline:none; border-color:var(--corail); }
+  .btn { width:100%; font-size:1.05rem; font-weight:700; padding:14px; border:0; border-radius:12px; background:var(--corail); color:var(--nuit); cursor:pointer; }
+  .btn:disabled { opacity:.6; }
+  .msg { min-height:1.3em; margin-top:10px; font-weight:600; color:#fca5a5; }
+
+  /* ===== Console ===== */
+  #console { height:100%; display:flex; flex-direction:column; }
+  header { background:var(--nuit); display:flex; align-items:center; gap:14px; padding:10px 16px; padding-top:max(10px, env(safe-area-inset-top)); border-bottom:1px solid #2F3470; }
+  header .logo { font-size:24px; }
+  .qui { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .qui strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .qui span { font-size:.8rem; color:var(--gris); }
+  .deco { background:transparent; color:var(--creme); border:1.5px solid #4A4F8A; border-radius:10px; padding:8px 12px; font-size:.9rem; cursor:pointer; }
+  nav { background:var(--nuit); display:flex; gap:4px; padding:0 12px; }
+  nav button { flex:0 0 auto; display:flex; align-items:center; gap:8px; background:transparent; border:0; color:var(--gris); font-size:.95rem; font-weight:600; padding:12px 14px; border-bottom:3px solid transparent; cursor:pointer; }
+  nav button .ico { font-size:1.15rem; }
+  nav button[aria-selected="true"] { color:var(--creme); border-bottom-color:var(--corail); }
+  #zone { flex:1; position:relative; min-height:0; }
+  #zone iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--fond); }
+  .chargement { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--gris); }
+
+  /* Téléphone : onglets en bas, à portée de pouce */
+  @media (max-width: 700px) {
+    header { padding:8px 12px; padding-top:max(8px, env(safe-area-inset-top)); }
+    header .logo { font-size:20px; }
+    nav { order:3; padding:0 0 env(safe-area-inset-bottom); border-top:1px solid #2F3470; }
+    nav button { flex:1; flex-direction:column; gap:2px; font-size:.7rem; padding:8px 2px 9px; border-bottom:0; border-top:3px solid transparent; }
+    nav button[aria-selected="true"] { border-top-color:var(--corail); }
+    nav button .ico { font-size:1.35rem; }
+  }
+</style>
+</head>
+<body>
+  <!-- CONNEXION (une seule fois pour toute la console) -->
+  <section id="ecran-connexion">
+    <div class="boite">
+      <span class="logo" aria-label="rezocom">rez<svg width="32" height="32" viewBox="0 0 50 50" aria-hidden="true"><path d="M40 13 A18 18 0 1 0 43 30" fill="none" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round"/><path d="M33 6 L43 13 L34 21" fill="none" stroke="#FF6B4A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>com</span>
+      <p class="slogan">Console d’administration</p>
+      <form class="carte" id="form-connexion">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="mdp">Mot de passe</label>
+        <input id="mdp" type="password" autocomplete="current-password" required>
+        <button class="btn" id="btn-connexion" type="submit">Se connecter</button>
+        <div class="msg" id="msg-connexion"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- CONSOLE -->
+  <div id="console" hidden>
+    <header>
+      <span class="logo" aria-label="rezocom">rez<svg width="19" height="19" viewBox="0 0 50 50" aria-hidden="true"><path d="M40 13 A18 18 0 1 0 43 30" fill="none" stroke="#FF6B4A" stroke-width="9" stroke-linecap="round"/><path d="M33 6 L43 13 L34 21" fill="none" stroke="#FF6B4A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>com</span>
+      <div class="qui"><strong id="nom-commercant"></strong><span id="role"></span></div>
+      <button class="deco" id="btn-deco">Déconnexion</button>
+    </header>
+    <nav role="tablist" id="onglets">
+      <button role="tab" data-onglet="comptoir"><span class="ico">🎪</span><span>Comptoir</span></button>
+      <button role="tab" data-onglet="catalogue" data-admin><span class="ico">🎁</span><span>Catalogue</span></button>
+      <button role="tab" data-onglet="campagnes" data-admin><span class="ico">📱</span><span>Campagnes SMS</span></button>
+      <button role="tab" data-onglet="affiche"><span class="ico">🖨️</span><span>Affiche QR</span></button>
+    </nav>
+    <main id="zone"><div class="chargement" id="chargement">Chargement…</div></main>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ⚠️ Les mêmes valeurs que dans comptoir.html, catalogue.html et campagnes.html
+  const SUPABASE_URL = 'https://natyctafwhxgqvhvqmxh.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_DWrhrtj7ibxprp5_mG776w_Pu7QTPy0';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const $ = id => document.getElementById(id);
+  // Chaque onglet affiche une page existante, dans le même dossier. La session est partagée :
+  // on se connecte une fois ici, les pages s'ouvrent directement.
+  const PAGES = {
+    comptoir:  () => 'comptoir.html?console=1',
+    catalogue: () => 'catalogue.html?console=1',
+    campagnes: () => 'campagnes.html?console=1',
+    affiche:   () => 'qr-inscription.html?console=1&c=' + encodeURIComponent(commercant.slug)
+                     + (config.lieu ? '&lieu=' + encodeURIComponent(config.lieu) : '')
+                     + (config.offre ? '&offre=' + encodeURIComponent(config.offre) : ''),
+  };
+  let commercant = null, config = {}, actif = null;
+  const cadres = {};   // onglet → iframe (créée au premier passage, puis gardée en mémoire)
+
+  function onglets() { return [...document.querySelectorAll('#onglets button')].filter(b => !b.hidden); }
+
+  async function chargerConfig() {
+    const { data } = await sb.rpc('comptoir_config', { p_commercant: commercant.id });
+    config = {
+      // "lille-2026" → "Lille 2026" (le lien du QR le remet au bon format)
+      lieu: data && data.lieu ? String(data.lieu).split('-').map(m => m.charAt(0).toUpperCase() + m.slice(1)).join(' ') : '',
+      offre: data && data.offre_active && data.jetons_nouveau ? data.jetons_nouveau + ' jetons offerts à ta 1re visite' : '',
+    };
+  }
+
+  async function afficher(nom) {
+    const btn = onglets().find(b => b.dataset.onglet === nom) || onglets()[0];
+    nom = btn.dataset.onglet;
+    // On quitte le comptoir : on coupe la caméra si elle tournait
+    if (actif === 'comptoir' && nom !== 'comptoir') {
+      try { cadres.comptoir && cadres.comptoir.contentWindow.arreterScan && cadres.comptoir.contentWindow.arreterScan(); } catch (e) {}
+    }
+    actif = nom;
+    onglets().forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    if (location.hash !== '#' + nom) history.replaceState(null, '', '#' + nom);
+
+    // L'affiche reprend la foire en cours, qui a pu changer au comptoir
+    if (nom === 'affiche') {
+      await chargerConfig().catch(() => {});
+      const src = PAGES.affiche();
+      if (cadres.affiche && cadres.affiche.dataset.src !== src) { cadres.affiche.remove(); delete cadres.affiche; }
+    }
+    if (!cadres[nom]) {
+      const f = document.createElement('iframe');
+      f.title = btn.textContent.trim();
+      f.allow = 'camera; clipboard-write';
+      f.dataset.src = f.src = PAGES[nom]();
+      $('zone').appendChild(f);
+      cadres[nom] = f;
+    }
+    Object.entries(cadres).forEach(([k, f]) => { f.hidden = k !== nom; });
+  }
+
+  async function ouvrirConsole() {
+    const { data, error } = await sb.rpc('mon_commercant');
+    if (error || !data) return fermerConsole('Ce compte n’est rattaché à aucun commerçant.');
+    commercant = data;
+    $('nom-commercant').textContent = data.nom;
+    $('role').textContent = data.role === 'admin' ? 'Administrateur' : 'Équipe comptoir';
+    // Catalogue et campagnes : administrateur seulement (la base le vérifie aussi)
+    document.querySelectorAll('[data-admin]').forEach(b => { b.hidden = data.role !== 'admin'; });
+    await chargerConfig().catch(() => {});
+    $('ecran-connexion').hidden = true;
+    $('console').hidden = false;
+    $('chargement').hidden = true;
+    await afficher(location.hash.slice(1) || 'comptoir');
+  }
+
+  async function fermerConsole(raison) {
+    try {
+      if (cadres.comptoir && cadres.comptoir.contentWindow.arreterScan) cadres.comptoir.contentWindow.arreterScan();
+    } catch (e) {}
+    Object.values(cadres).forEach(f => f.remove());
+    Object.keys(cadres).forEach(k => delete cadres[k]);
+    commercant = null; actif = null;
+    await sb.auth.signOut();
+    $('console').hidden = true;
+    $('ecran-connexion').hidden = false;
+    $('mdp').value = '';
+    $('msg-connexion').textContent = raison || '';
+  }
+
+  $('form-connexion').onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('email').value.trim(), mdp = $('mdp').value;
+    if (!email || !mdp) return;
+    $('btn-connexion').disabled = true;
+    $('msg-connexion').textContent = '';
+    try {
+      const { error } = await sb.auth.signInWithPassword({ email: email, password: mdp });
+      if (error) { $('msg-connexion').textContent = 'E-mail ou mot de passe incorrect.'; return; }
+      await ouvrirConsole();
+    } catch (err) {
+      $('msg-connexion').textContent = 'Connexion impossible. Vérifie ta connexion internet.';
+    } finally { $('btn-connexion').disabled = false; }
+  };
+
+  $('btn-deco').onclick = () => fermerConsole();
+  $('onglets').onclick = (e) => { const b = e.target.closest('button[data-onglet]'); if (b) afficher(b.dataset.onglet); };
+  window.addEventListener('hashchange', () => { if (commercant) afficher(location.hash.slice(1)); });
+
+  // Une page de la console signale une session expirée ou refusée
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.rezocom !== 'deconnexion') return;
+    if (commercant) fermerConsole(e.data.raison || 'Ta session a expiré, reconnecte-toi.');
+  });
+
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session) ouvrirConsole().catch(() => fermerConsole());
+  });
+</script>
+</body>
+</html>

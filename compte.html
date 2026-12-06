@@ -284,7 +284,11 @@
   function majJeu() {
     if (!etatJeu || partieEnCours) return;
     $('tab-jeu').hidden = !etatJeu.actif;
-    if (etatJeu.dejaJoue) {
+    if (etatJeu.nouveau && !etatJeu.dejaJoue) {
+      $('btn-jouer').disabled = true;
+      $('btn-jouer').textContent = 'Premier jeu dès lundi 🎱';
+      message('msg-jeu', 'Bienvenue ! Ta première partie gratuite t’attend dès le lundi ' + etatJeu.prochaine + '.');
+    } else if (etatJeu.dejaJoue) {
       $('btn-jouer').disabled = true;
       $('btn-jouer').textContent = 'Déjà joué cette semaine';
       message('msg-jeu', 'Tu as gagné ' + etatJeu.gain + ' points cette semaine. Prochaine partie le lundi ' + etatJeu.prochaine + ' !');
@@ -303,7 +307,7 @@
     try {
       const r = await api({ action: 'jouer', token: stock.get('jeton') });
       if (r.reconnecter) { partieEnCours = false; return deconnecter(); }
-      if (!r.ok) { partieEnCours = false; message('msg-jeu', r.erreur, true); return; }
+      if (!r.ok) { partieEnCours = false; if (r.nouveau) { $('btn-jouer').textContent = 'Premier jeu dès lundi 🎱'; message('msg-jeu', 'Bienvenue ! Ta première partie gratuite t’attend dès le lundi ' + r.prochaine + '.'); return; } message('msg-jeu', r.erreur, true); $('btn-jouer').disabled = false; return; }
       await plateau.lancer(r.caseGagnante);
       message('msg-jeu', '🎉 +' + r.points + ' points ! Prochaine partie le lundi ' + r.prochaine + '.');
       $('btn-jouer').textContent = 'Déjà joué cette semaine';
