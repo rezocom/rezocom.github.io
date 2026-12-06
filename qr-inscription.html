@@ -17,6 +17,7 @@
   input { width:100%; font-size:1.05rem; padding:12px; border-radius:10px; border:2px solid transparent; background:#fff; color:#111; }
   input:focus { outline:none; border-color:var(--accent); }
   button { width:100%; margin-top:14px; font-size:1.05rem; font-weight:700; padding:14px; border:0; border-radius:10px; background:var(--accent); color:#0f172a; cursor:pointer; }
+  [hidden] { display:none !important; }
   .lien { font-size:.85rem; color:var(--gris); word-break:break-all; margin-top:10px; }
 
   /* L'affiche, telle qu'elle sera imprimée */
@@ -85,6 +86,16 @@
     CarteQR.dessiner($('qr'), lien, 260);
   }
 
+  // Pré-remplissage depuis l'adresse, par ex. depuis la console : ?c=dupont&lieu=Lille 2026&offre=...
+  const params = new URLSearchParams(location.search);
+  if (params.get('c')) $('slug').value = params.get('c');
+  if (params.get('lieu')) $('lieu').value = params.get('lieu');
+  if (params.get('offre')) $('offre').value = params.get('offre');
+  if (params.has('console')) {
+    $('slug').closest('.carte').querySelector('label[for="slug"]').hidden = true;
+    $('slug').hidden = true;   // le commerçant est celui de la console
+    document.querySelector('h1').hidden = true;
+  }
   ['slug', 'lieu', 'offre'].forEach(id => $(id).addEventListener('input', maj));
   $('btn-imprimer').onclick = () => {
     if (!slug($('slug').value)) { $('slug').focus(); return; }
